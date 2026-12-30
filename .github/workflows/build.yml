@@ -1,0 +1,32 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.6.0
+      - name: Fetch Termux terminal modules
+        run: |
+          git clone --depth 1 --branch v0.118.3 https://github.com/termux/termux-app /tmp/termux
+          for m in terminal-emulator terminal-view; do
+            for d in java jni res; do
+              if [ -d /tmp/termux/$m/src/main/$d ]; then cp -r /tmp/termux/$m/src/main/$d $m/src/main/; fi
+            done
+          done
+      - name: Fetch proot
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y patchelf
+          bash scripts/fetch-native.sh
+      - run: gradle assembleRelease --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-terminal-release
+          path: app/build/outputs/apk/release/app-release.apk
